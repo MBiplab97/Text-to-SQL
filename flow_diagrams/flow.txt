@@ -1,0 +1,49 @@
+Data-query [Text-to-SQL Flow]
+
+The application is designed to convert natural language queries into SQL queries with a validation and refinement mechanism to ensure high accuracy. The flow is as follows:
+
+1. Input & Context Retrieval
+
+    - The user enters a natural language question.
+    - The system makes an LLM call to fetch from database context:
+        Relevant table name
+        Relevant column names
+        Relevant few shot example for context awareness
+
+2. Graph Relationship Retrieval
+
+    - After identifying the initial table, the system calls GraphRAG to discover: Additional related tables
+    - The system then combines all table and column details into a consolidated context.
+
+3. Base SQL Generation
+
+    - The consolidated context (tables, columns, few sort examples) is passed to the LLM prompt.
+    - The LLM generates an initial Base SQL query.
+
+4. SQL Validation & Confidence Scoring
+
+    - The generated SQL is validated against schema, rules and LLM generates Reasoning details
+    - The system calculates a confidence score using another LLM prompt.
+    Decision point:
+        If confidence ≥ 95% → Query is considered accurate → Proceed to output.
+        If confidence < 95% → Trigger Refiner Logic.
+
+5. Refiner Logic (Error Handling & Re-generation)
+
+    - Two scenarios trigger the refiner logic:
+        The confidence score of the base SQL is < 95%.
+        The base LLM call itself fails (error during generation).
+    - In either case:
+        The system passes error details (low confidence or generation failure) to a refiner LLM prompt.
+        The refiner generates a new SQL query.
+        This query is validated again with confidence scoring.
+
+6. Final Validation
+
+    - If the refined query has confidence ≥ 95% → Mark it as accurate → Output the SQL query.
+    - If the refined query still has confidence < 95% → The system exits the process without showing the query.
+
+
+End Result:
+    - Users receive only validated SQL queries with ≥95% confidence.
+    - If confidence cannot be achieved after refinement, the system exits gracefully with a MESSAGE.
